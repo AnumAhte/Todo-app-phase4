@@ -1,0 +1,69 @@
+=====================================================
+  Todo Chatbot - Local Minikube Deployment
+=====================================================
+
+Your application has been deployed with:
+  - Frontend (Next.js):  {{ include "todo-chatbot.frontend.fullname" . }}
+  - Backend  (FastAPI):  {{ include "todo-chatbot.backend.fullname" . }}
+
+------------------------------------------------------
+  ACCESS YOUR APPLICATION
+------------------------------------------------------
+
+{{- if .Values.ingress.enabled }}
+
+Ingress is enabled. Add this to your hosts file:
+  echo "$(minikube ip) todo.local" | sudo tee -a /etc/hosts
+
+Then access:
+  Frontend: http://todo.local/
+  Backend:  http://todo.local/api/
+
+{{- else if eq .Values.frontend.service.type "NodePort" }}
+
+OPTION 1: Port Forwarding (Recommended - works with build defaults)
+
+  # Terminal 1 - Frontend (http://localhost:3000)
+  kubectl port-forward svc/{{ include "todo-chatbot.frontend.fullname" . }} 3000:{{ .Values.frontend.service.port }}
+
+  # Terminal 2 - Backend (http://localhost:8000)
+  kubectl port-forward svc/{{ include "todo-chatbot.backend.fullname" . }} 8000:{{ .Values.backend.service.port }}
+
+  Then open: http://localhost:3000
+
+OPTION 2: NodePort Access
+
+  # Get the Minikube IP
+  minikube ip
+
+  # Access directly:
+  Frontend: http://<minikube-ip>:{{ .Values.frontend.service.nodePort }}
+  Backend:  http://<minikube-ip>:{{ .Values.backend.service.nodePort }}
+
+  Or use minikube service:
+  minikube service {{ include "todo-chatbot.frontend.fullname" . }}
+  minikube service {{ include "todo-chatbot.backend.fullname" . }}
+
+{{- else }}
+
+  kubectl port-forward svc/{{ include "todo-chatbot.frontend.fullname" . }} 3000:{{ .Values.frontend.service.port }}
+  kubectl port-forward svc/{{ include "todo-chatbot.backend.fullname" . }} 8000:{{ .Values.backend.service.port }}
+
+{{- end }}
+
+------------------------------------------------------
+  VERIFY DEPLOYMENT
+------------------------------------------------------
+
+  # Check pod status
+  kubectl get pods -l "app.kubernetes.io/instance={{ .Release.Name }}"
+
+  # Check services
+  kubectl get svc -l "app.kubernetes.io/instance={{ .Release.Name }}"
+
+  # View logs
+  kubectl logs -l app.kubernetes.io/component=frontend
+  kubectl logs -l app.kubernetes.io/component=backend
+
+  # Backend health check
+  kubectl exec -it $(kubectl get pod -l app.kubernetes.io/component=backend -o name | head -1) -- curl -s http://localhost:8000/

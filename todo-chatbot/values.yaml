@@ -1,0 +1,138 @@
+# =============================================================================
+# Todo Chatbot Helm Chart - Local Minikube Deployment
+# =============================================================================
+
+# ---------------------
+# Frontend (Next.js)
+# ---------------------
+frontend:
+  replicaCount: 1
+  image:
+    repository: todo-frontend
+    tag: latest
+    pullPolicy: Never  # Use images from Minikube's Docker daemon
+  service:
+    type: NodePort
+    port: 3000
+    containerPort: 3000
+    nodePort: 30000
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+  # Non-sensitive env vars (go into ConfigMap)
+  env:
+    NODE_ENV: "production"
+    NEXT_TELEMETRY_DISABLED: "1"
+
+# ---------------------
+# Backend (FastAPI)
+# ---------------------
+backend:
+  replicaCount: 1
+  image:
+    repository: todo-backend
+    tag: latest
+    pullPolicy: Never  # Use images from Minikube's Docker daemon
+  service:
+    type: NodePort
+    port: 8000
+    containerPort: 8000
+    nodePort: 30080
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+  # Non-sensitive env vars (go into ConfigMap)
+  env:
+    CLOCK_SKEW_SECONDS: "30"
+
+# ---------------------
+# Shared Configuration (ConfigMap)
+# ---------------------
+config:
+  # Better Auth URL (frontend self-reference for auth callbacks)
+  BETTER_AUTH_URL: "http://localhost:3000"
+  # Backend API URL (used by frontend browser-side calls)
+  NEXT_PUBLIC_API_URL: "http://localhost:8000"
+  # CORS allowed origins for the backend
+  ALLOWED_ORIGINS: "http://localhost:3000,http://localhost:30000"
+
+# ---------------------
+# Secrets
+# ---------------------
+# IMPORTANT: Override these with real values using:
+#   --set secrets.DATABASE_URL=<your-url>
+#   or a separate values-secret.yaml file
+secrets:
+  # Neon PostgreSQL connection string (asyncpg format)
+  DATABASE_URL: "postgresql+asyncpg://user:password@host/dbname"
+  # Shared secret between Better Auth and FastAPI (must match)
+  JWT_SECRET: "your-secret-key-min-32-characters-here"
+  # Same as JWT_SECRET (used by Better Auth on frontend)
+  BETTER_AUTH_SECRET: "your-secret-key-min-32-characters-here"
+  # OpenAI API key for Phase III AI chatbot
+  OPENAI_API_KEY: ""
+  # PostgreSQL URL for Better Auth (standard format, not asyncpg)
+  FRONTEND_DATABASE_URL: "postgresql://user:password@host/dbname"
+
+# ---------------------
+# Service Account
+# ---------------------
+serviceAccount:
+  create: true
+  automount: true
+  annotations: {}
+  name: ""
+
+# ---------------------
+# Ingress (optional - for cleaner routing via single hostname)
+# Enable with: minikube addons enable ingress
+# ---------------------
+ingress:
+  enabled: false
+  className: "nginx"
+  annotations:
+    nginx.ingress.kubernetes.io/rewrite-target: /
+  hosts:
+    - host: todo.local
+      paths:
+        - path: /
+          pathType: Prefix
+          service: frontend
+        - path: /api
+          pathType: Prefix
+          service: backend
+  tls: []
+
+# ---------------------
+# Pod Configuration
+# ---------------------
+podAnnotations: {}
+podLabels: {}
+
+podSecurityContext: {}
+securityContext: {}
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+# ---------------------
+# Autoscaling (disabled for local)
+# ---------------------
+autoscaling:
+  enabled: false
+  minReplicas: 1
+  maxReplicas: 5
+  targetCPUUtilizationPercentage: 80
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

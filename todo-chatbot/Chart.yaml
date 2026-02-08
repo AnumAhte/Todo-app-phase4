@@ -1,0 +1,11 @@
+apiVersion: v2
+name: todo-chatbot
+description: Multi-user Todo web application with AI chatbot - Next.js frontend + FastAPI backend
+type: application
+version: 0.1.0
+appVersion: "3.0.0"
+keywords:
+  - todo
+  - fastapi
+  - nextjs
+  - chatbot
