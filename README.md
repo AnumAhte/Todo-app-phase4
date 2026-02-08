@@ -1,15 +1,17 @@
-# Todo App Phase 2 - Multi-User Web Application
+# Todo App - Multi-User Web Application with AI Chatbot
 
-A modern, secure multi-user todo application built with Next.js, FastAPI, and Neon Serverless PostgreSQL. Features JWT-based authentication with Better Auth and a clean, responsive UI.
+A modern, secure multi-user todo application built with Next.js, FastAPI, and Neon Serverless PostgreSQL. Features JWT-based authentication with Better Auth, AI-powered chatbot assistant, and Kubernetes deployment via Helm.
 
 ## Features
 
 - **User Authentication**: Secure signup/signin with Better Auth and JWT tokens
 - **Task Management**: Create, read, update, delete, and toggle task completion
+- **AI Chatbot** (Phase III): Natural language task management with OpenAI Agents + MCP tools
 - **User-Scoped Data**: Each user sees only their own tasks
 - **Real-time Validation**: Form validation with instant feedback
 - **Responsive Design**: Works on desktop and mobile devices
 - **Secure API**: JWKS-based JWT verification with EdDSA signatures
+- **Kubernetes Ready**: Helm chart for local Minikube and cloud deployment
 
 ## Tech Stack
 
@@ -21,30 +23,52 @@ A modern, secure multi-user todo application built with Next.js, FastAPI, and Ne
 | Database | Neon Serverless PostgreSQL |
 | Authentication | Better Auth (JWT with EdDSA) |
 | Styling | Tailwind CSS |
+| AI Agent | OpenAI Agents SDK + MCP |
+| Container | Docker |
+| Orchestration | Kubernetes (Helm) |
 
 ## Project Structure
 
 ```
-Todo-phase2/
+todo-phase4/
 ├── frontend/                    # Next.js 15+ App Router
 │   ├── app/                     # App Router pages and layouts
 │   │   ├── (auth)/              # Auth pages (login, signup)
-│   │   ├── (dashboard)/         # Protected routes (tasks)
+│   │   ├── (dashboard)/         # Protected routes (tasks, chat)
 │   │   └── api/auth/[...all]/   # Better Auth API routes
 │   ├── components/              # Reusable UI components
 │   ├── lib/                     # Utilities and auth client
+│   ├── Dockerfile               # Multi-stage production build
 │   └── package.json
 │
 ├── backend/                     # Python FastAPI
 │   ├── app/
 │   │   ├── main.py              # FastAPI app entry
-│   │   ├── routers/             # API route handlers
+│   │   ├── routers/             # API route handlers (tasks, chat)
 │   │   ├── models/              # SQLModel database models
 │   │   ├── schemas/             # Pydantic schemas
 │   │   ├── auth/                # JWT verification & security
+│   │   ├── agent/               # AI agent runner (Phase III)
+│   │   ├── mcp/                 # MCP server & tools (Phase III)
 │   │   └── database.py          # Neon PostgreSQL connection
+│   ├── Dockerfile               # Production build
 │   ├── requirements.txt
 │   └── .env.example
+│
+├── todo-chatbot/                # Helm Chart for Kubernetes
+│   ├── Chart.yaml               # Chart metadata (v3.0.0)
+│   ├── values.yaml              # Default configuration
+│   ├── values-local.yaml        # Local secrets (gitignored)
+│   └── templates/
+│       ├── frontend-deployment.yaml
+│       ├── backend-deployment.yaml
+│       ├── frontend-service.yaml
+│       ├── backend-service.yaml
+│       ├── configmap.yaml
+│       ├── secret.yaml
+│       ├── ingress.yaml
+│       ├── hpa.yaml
+│       └── serviceaccount.yaml
 │
 ├── specs/                       # Feature specifications
 ├── history/                     # Development history (PHRs, ADRs)
@@ -56,17 +80,21 @@ Todo-phase2/
 - Node.js 18+ and npm
 - Python 3.11+
 - Neon PostgreSQL database (or any PostgreSQL)
+- Docker (for containerized deployment)
+- Minikube + Helm (for Kubernetes deployment)
 
 ## Setup Instructions
 
-### 1. Clone the Repository
+### Option A: Local Development
+
+#### 1. Clone the Repository
 
 ```bash
-git clone https://github.com/AnumAhte/todo-app-phase2.git
-cd todo-app-phase2
+git clone https://github.com/AnumAhte/Todo-app-phase4.git
+cd Todo-app-phase4
 ```
 
-### 2. Backend Setup
+#### 2. Backend Setup
 
 ```bash
 cd backend
@@ -90,13 +118,15 @@ cp .env.example .env
 
 **Backend Environment Variables (.env):**
 ```env
-DATABASE_URL=postgresql://user:password@host/database?sslmode=require
+DATABASE_URL=postgresql+asyncpg://user:password@host/database
+JWT_SECRET=your-secure-secret-key-min-32-chars
 BETTER_AUTH_URL=http://localhost:3000
 ALLOWED_ORIGINS=http://localhost:3000
 CLOCK_SKEW_SECONDS=30
+OPENAI_API_KEY=sk-your-openai-api-key
 ```
 
-### 3. Frontend Setup
+#### 3. Frontend Setup
 
 ```bash
 cd frontend
@@ -105,7 +135,7 @@ cd frontend
 npm install
 
 # Create .env.local file
-cp .env.example .env.local
+cp .env.local.example .env.local
 # Edit .env.local with your configuration
 ```
 
@@ -113,17 +143,11 @@ cp .env.example .env.local
 ```env
 BETTER_AUTH_SECRET=your-secure-secret-key-min-32-chars
 NEXT_PUBLIC_API_URL=http://localhost:8000
+BETTER_AUTH_URL=http://localhost:3000
+DATABASE_URL=postgresql://user:password@host/database
 ```
 
-### 4. Database Setup
-
-The application uses Neon Serverless PostgreSQL. Tables are created automatically on first run.
-
-**Database Schema:**
-- `users` - User accounts (managed by Better Auth)
-- `tasks` - Todo tasks with user ownership
-
-### 5. Running the Application
+#### 4. Running Locally
 
 **Start Backend (Terminal 1):**
 ```bash
@@ -138,10 +162,124 @@ cd frontend
 npm run dev
 ```
 
-**Access the Application:**
+**Access:**
 - Frontend: http://localhost:3000
 - Backend API: http://localhost:8000
 - API Docs: http://localhost:8000/docs
+
+---
+
+### Option B: Kubernetes Deployment (Minikube)
+
+#### 1. Start Minikube
+
+```bash
+minikube start
+```
+
+#### 2. Build Docker Images (inside Minikube's Docker daemon)
+
+```bash
+# Point Docker CLI to Minikube's daemon
+eval $(minikube docker-env)     # Linux/Mac
+# or for PowerShell:
+& minikube -p minikube docker-env --shell powershell | Invoke-Expression
+
+# Build images
+docker build -t todo-frontend:latest ./frontend
+docker build -t todo-backend:latest ./backend
+```
+
+Or load pre-built images:
+```bash
+minikube image load todo-frontend:latest
+minikube image load todo-backend:latest
+```
+
+#### 3. Configure Secrets
+
+Create `todo-chatbot/values-local.yaml` (gitignored):
+```yaml
+secrets:
+  DATABASE_URL: "postgresql+asyncpg://user:pass@host/db"
+  FRONTEND_DATABASE_URL: "postgresql://user:pass@host/db"
+  JWT_SECRET: "your-secret-key-min-32-characters"
+  BETTER_AUTH_SECRET: "your-secret-key-min-32-characters"
+  OPENAI_API_KEY: "sk-your-openai-api-key"
+```
+
+#### 4. Deploy with Helm
+
+```bash
+helm install todo ./todo-chatbot -f ./todo-chatbot/values-local.yaml
+```
+
+#### 5. Access the Application
+
+**Port Forwarding (recommended):**
+```bash
+# Terminal 1 - Frontend (http://localhost:3000)
+kubectl port-forward svc/todo-todo-chatbot-frontend 3000:3000
+
+# Terminal 2 - Backend (http://localhost:8000)
+kubectl port-forward svc/todo-todo-chatbot-backend 8000:8000
+```
+
+**Minikube Service (alternative):**
+```bash
+minikube service todo-todo-chatbot-frontend
+minikube service todo-todo-chatbot-backend
+```
+
+#### 6. Verify Deployment
+
+```bash
+# Check pods
+kubectl get pods -l "app.kubernetes.io/instance=todo"
+
+# Check services
+kubectl get svc
+
+# View logs
+kubectl logs -l app.kubernetes.io/component=frontend
+kubectl logs -l app.kubernetes.io/component=backend
+```
+
+#### Helm Chart Architecture
+
+```
+                    ┌──────────────────────────────────┐
+                    │         Kubernetes Cluster        │
+                    │                                   │
+                    │  ┌─────────────┐ ┌─────────────┐ │
+                    │  │  Frontend   │ │  Backend    │ │
+  User Browser ────────│  Next.js    │ │  FastAPI    │ │
+                    │  │  Port 3000  │ │  Port 8000  │ │
+                    │  └──────┬──────┘ └──────┬──────┘ │
+                    │         │               │        │
+                    │  ┌──────┴───────────────┴──────┐ │
+                    │  │    ConfigMap + Secret        │ │
+                    │  │  (env vars, credentials)    │ │
+                    │  └─────────────────────────────┘ │
+                    └──────────────────────────────────┘
+                                      │
+                              ┌───────┴───────┐
+                              │  Neon Cloud   │
+                              │  PostgreSQL   │
+                              └───────────────┘
+```
+
+| K8s Resource | Name | Purpose |
+|-------------|------|---------|
+| Deployment | `todo-todo-chatbot-frontend` | Next.js app (1 replica) |
+| Deployment | `todo-todo-chatbot-backend` | FastAPI app (1 replica) |
+| Service | `todo-todo-chatbot-frontend` | NodePort 30000 -> 3000 |
+| Service | `todo-todo-chatbot-backend` | NodePort 30080 -> 8000 |
+| ConfigMap | `todo-todo-chatbot-config` | URLs, CORS config |
+| Secret | `todo-todo-chatbot-secrets` | DB credentials, JWT, API keys |
+| ServiceAccount | `todo-todo-chatbot` | Pod identity |
+
+---
 
 ## API Endpoints
 
@@ -165,7 +303,13 @@ npm run dev
 | DELETE | `/api/{user_id}/tasks/{task_id}` | Delete task |
 | PATCH | `/api/{user_id}/tasks/{task_id}/toggle` | Toggle completion |
 
-**All task endpoints require JWT authentication via `Authorization: Bearer <token>` header.**
+### Chat API (Phase III)
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| POST | `/api/{user_id}/chat` | Send message to AI agent |
+| GET | `/api/{user_id}/conversations` | List conversations |
+
+**All endpoints require JWT authentication via `Authorization: Bearer <token>` header.**
 
 ## Authentication Flow
 
@@ -197,7 +341,9 @@ npm run dev
 - **CORS Protection**: Configured allowed origins
 - **User Isolation**: Strict user-scoped data access
 - **SQL Injection Prevention**: Parameterized queries via SQLModel
-- **Rate Limiting Ready**: Extensible middleware architecture
+- **httpOnly Cookies**: XSS protection for session tokens
+- **Non-root Containers**: Both Docker images run as unprivileged users
+- **Kubernetes Secrets**: Credentials stored as K8s Secrets (base64-encoded)
 
 ## Development
 
@@ -208,9 +354,9 @@ npm run dev
 cd backend
 pytest
 
-# Frontend tests
+# Frontend type check
 cd frontend
-npm test
+npm run type-check
 ```
 
 ### Code Quality
@@ -225,24 +371,21 @@ cd frontend
 npm run lint
 ```
 
-## Deployment
+### Helm Chart Management
 
-### Backend (Any Python Host)
-1. Set production environment variables
-2. Use gunicorn with uvicorn workers:
-   ```bash
-   gunicorn app.main:app -w 4 -k uvicorn.workers.UvicornWorker
-   ```
+```bash
+# Lint chart
+helm lint ./todo-chatbot
 
-### Frontend (Vercel Recommended)
-1. Connect GitHub repository to Vercel
-2. Set environment variables in Vercel dashboard
-3. Deploy automatically on push
+# Dry-run template
+helm template todo ./todo-chatbot
 
-### Database (Neon)
-1. Create project at neon.tech
-2. Copy connection string to backend `.env`
-3. Enable connection pooling for production
+# Upgrade after changes
+helm upgrade todo ./todo-chatbot -f ./todo-chatbot/values-local.yaml
+
+# Uninstall
+helm uninstall todo
+```
 
 ## Contributing
 
@@ -263,3 +406,6 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 - [Better Auth](https://better-auth.com/) - Authentication library
 - [Neon](https://neon.tech/) - Serverless PostgreSQL
 - [Tailwind CSS](https://tailwindcss.com/) - CSS framework
+- [OpenAI](https://openai.com/) - AI agents SDK
+- [Helm](https://helm.sh/) - Kubernetes package manager
+- [Minikube](https://minikube.sigs.k8s.io/) - Local Kubernetes
